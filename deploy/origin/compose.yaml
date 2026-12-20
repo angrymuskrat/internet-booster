@@ -1,0 +1,52 @@
+services:
+  db:
+    image: mariadb@sha256:628f228f0fd5913a220438693576b29b6fe4dc1fa0a1298c0e98579fae28635f
+    environment:
+      MYSQL_DATABASE: hiddifypanel
+      MYSQL_USER: hiddifypanel
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?Set MYSQL_PASSWORD}"
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD}"
+    command: ["--innodb-buffer-pool-size=64M", "--max-connections=30"]
+    volumes: ["./db:/var/lib/mysql"]
+    mem_limit: 256m
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+  redis:
+    image: redis@sha256:234c902a2db49461a129e2d4aeff85b28cf20187ed274a67f6e50995fa713c7b
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?Set REDIS_PASSWORD}"
+    command: [sh, -c, 'exec redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory 48mb --maxmemory-policy noeviction']
+    volumes: ["./redis:/data"]
+    mem_limit: 64m
+    restart: unless-stopped
+  panel:
+    build: ./build
+    environment:
+      SQLALCHEMY_DATABASE_URI: "mysql+mysqldb://hiddifypanel:${MYSQL_PASSWORD:?Set MYSQL_PASSWORD}@db:3306/hiddifypanel?charset=utf8mb4"
+      REDIS_URI_MAIN: "redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379/1"
+    ulimits:
+      nofile: {soft: 65536, hard: 65536}
+    privileged: true
+    volumes: ["./data:/opt/hiddify-manager/data"]
+    ports:
+      - "${ORIGIN_IP:?Set ORIGIN_IP}:80:80/tcp"
+      - "${ORIGIN_IP:?Set ORIGIN_IP}:443:443/tcp"
+      - "${ORIGIN_IP:?Set ORIGIN_IP}:443:443/udp"
+      - "${ORIGIN_IP:?Set ORIGIN_IP}:8441:8441/udp"
+      - "${ORIGIN_IP:?Set ORIGIN_IP}:8442:8442/tcp"
+      - "${ORIGIN_IP:?Set ORIGIN_IP}:8443:8443/tcp"
+      - "${ORIGIN_IP:?Set ORIGIN_IP}:8444:8444/udp"
+      - "${ORIGIN_IP:?Set ORIGIN_IP}:8445:8445/udp"
+      - "${ORIGIN_IP:?Set ORIGIN_IP}:8446:8446/udp"
+    mem_limit: 1536m
+    cpus: 2
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
