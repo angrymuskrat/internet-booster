@@ -1,0 +1,9 @@
+domain: example.org
+origin:
+  name: vpn
+  ip: 192.0.2.10
+relays:
+  - name: relay1
+    ip: 192.0.2.20
+  - name: relay2
+    ip: 192.0.2.30

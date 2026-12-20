@@ -1,0 +1,31 @@
+services:
+  relay:
+    image: gogost/gost@sha256:f266f957c6e4f8d433ed23202a5745fa4969d08f3f0ef034fb9357345e16ad67
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging:
+      options:
+        max-size: 10m
+        max-file: "2"
+    ports:
+      - "${RELAY_IP:?Set relay IPv4}:80:10080/tcp"
+      - "${RELAY_IP}:443:10443/tcp"
+      - "${RELAY_IP}:8442:18442/tcp"
+      - "${RELAY_IP}:8443:18443/tcp"
+      - "${RELAY_IP}:8444:18444/udp"
+      - "${RELAY_IP}:8446:18446/udp"
+    command:
+      - -L
+      - tcp://:10080/${ORIGIN_IP:?Set ORIGIN_IP}:80
+      - -L
+      - tcp://:10443/${ORIGIN_IP:?Set ORIGIN_IP}:443
+      - -L
+      - tcp://:18442/${ORIGIN_IP:?Set ORIGIN_IP}:8442
+      - -L
+      - tcp://:18443/${ORIGIN_IP:?Set ORIGIN_IP}:8443
+      - -L
+      - udp://:18444/${ORIGIN_IP:?Set ORIGIN_IP}:8444?keepAlive=true&ttl=120s&readBufferSize=65535
+      - -L
+      - udp://:18446/${ORIGIN_IP:?Set ORIGIN_IP}:8446?keepAlive=true&ttl=120s&readBufferSize=65535

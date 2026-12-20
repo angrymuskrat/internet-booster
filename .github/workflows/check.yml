@@ -1,0 +1,24 @@
+name: Check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Scan checked-out files
+        run: docker run --rm -v "$PWD:/src:ro" ghcr.io/gitleaks/gitleaks:v8.30.1 dir --redact /src
+      - run: python3 -m pip install -r requirements.txt
+      - run: python3 -m unittest discover -s tests
+      - run: python3 -m booster inventory.example.yml
+      - name: Validate Compose
+        run: |
+          export MYSQL_PASSWORD=$(openssl rand -hex 32)
+          export MYSQL_ROOT_PASSWORD=$(openssl rand -hex 32)
+          export REDIS_PASSWORD=$(openssl rand -hex 32)
+          for role in origin relay; do
+            docker compose --env-file deploy/$role/.env.example -f deploy/$role/compose.yaml config --quiet
+          done
